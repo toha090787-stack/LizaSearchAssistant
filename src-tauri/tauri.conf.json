@@ -42,7 +42,13 @@
     "windows": {
       "certificateThumbprint": null,
       "digestAlgorithm": "sha256",
-      "timestampUrl": ""
+      "timestampUrl": "",
+      "wix": {
+        "language": "ru-RU"
+      },
+      "nsis": {
+        "languages": ["Russian"]
+      }
     }
   },
   "plugins": {}
