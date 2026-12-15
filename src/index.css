@@ -1,0 +1,99 @@
+:root {
+  --bg-primary: #121316;
+  --bg-secondary: #1a1c21;
+  --bg-tertiary: #242730;
+  --border-color: #333742;
+  --text-main: #f0f2f5;
+  --text-muted: #9aa0a6;
+  --accent-orange: #ff6a00;
+  --accent-orange-hover: #e05e00;
+  --accent-blue: #007acc;
+  --accent-green: #28a745;
+  --accent-red: #dc3545;
+  --font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+}
+
+[data-theme='light'] {
+  --bg-primary: #f8f9fa;
+  --bg-secondary: #ffffff;
+  --bg-tertiary: #e9ecef;
+  --border-color: #ced4da;
+  --text-main: #212529;
+  --text-muted: #6c757d;
+  --accent-orange: #ff6a00;
+  --accent-orange-hover: #e05e00;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background-color: var(--bg-primary);
+  color: var(--text-main);
+  font-family: var(--font-family);
+  overflow: hidden;
+  user-select: none;
+  font-size: 13px;
+}
+
+button {
+  cursor: pointer;
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-secondary);
+  color: var(--text-main);
+  border-radius: 4px;
+  padding: 6px 12px;
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.15s ease-in-out;
+}
+
+button:hover {
+  background-color: var(--bg-tertiary);
+  border-color: var(--accent-orange);
+}
+
+button.primary {
+  background-color: var(--accent-orange);
+  border-color: var(--accent-orange);
+  color: #ffffff;
+  font-weight: 500;
+}
+
+button.primary:hover {
+  background-color: var(--accent-orange-hover);
+}
+
+input, textarea, select {
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  color: var(--text-main);
+  border-radius: 4px;
+  padding: 6px 10px;
+  font-size: 13px;
+  outline: none;
+}
+
+input:focus, textarea:focus, select:focus {
+  border-color: var(--accent-orange);
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: var(--bg-primary);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-color);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--accent-orange);
+}
