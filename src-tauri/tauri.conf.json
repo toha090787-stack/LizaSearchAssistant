@@ -5,10 +5,6 @@
   "identifier": "org.lizaalert.searchassistant",
   "build": {
     "targets": ["nsis"]
-    "beforeDevCommand": "npm run dev",
-    "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": "npm run build",
-    "frontendDist": "../dist"
   },
   "app": {
     "windows": [
