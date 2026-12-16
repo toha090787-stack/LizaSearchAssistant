@@ -1,1 +1,1 @@
-{"default":{"identifier":"default","description":"Default capabilities for the main window","local":true,"windows":["main"],"permissions":["core:default","core:webview:allow-print"]}}
+{"default":{"identifier":"default","description":"Default capabilities for the main window","local":true,"windows":["main"],"permissions":["core:default","core:webview:allow-print",{"identifier":"http:default","allow":[{"url":"https://*.layers.extremum.org/*"},{"url":"https://layers.extremum.org/*"}]}]}}

@@ -1,7 +1,19 @@
 import React, { useState, useEffect } from 'react';
 import { GtfsRoute, SearchItem } from '../types';
 import { parseAndStoreGtfsZip, getStoredRoutes, openGtfsDB } from '../utils/gtfs';
-import { UploadCloud, Search, Eye, EyeOff, FileText, Bus } from 'lucide-react';
+import { 
+  UploadCloud, 
+  Search, 
+  Eye, 
+  EyeOff, 
+  FileText, 
+  Bus, 
+  Download, 
+  ExternalLink, 
+  Copy, 
+  Check, 
+  CheckCircle2 
+} from 'lucide-react';
 
 interface Props {
   search: SearchItem;
@@ -11,6 +23,23 @@ interface Props {
   onToggleRouteOnMap: (routeId: string) => void;
   onNavigateToMap: () => void;
 }
+
+const SOURCES = {
+  mirror: {
+    id: 'mirror',
+    name: 'GitHub Зеркало',
+    url: 'https://github.com/deevroman/ru-gtfs/releases/download/latest/ru-spb-feed.zip',
+    desc: 'Актуальная копия, скачивается без сбоев сертификатов'
+  },
+  official: {
+    id: 'official',
+    name: 'Портал ОРГП СПб (официальный)',
+    url: 'https://transport.orgp.spb.ru/Portal/transport/internalapi/gtfs/feed.zip',
+    desc: 'Официальный сервер СПб'
+  },
+} as const;
+
+type SourceKey = keyof typeof SOURCES;
 
 const DEMO_ROUTES: GtfsRoute[] = [
   {
@@ -53,16 +82,18 @@ export const TransportGtfsTab: React.FC<Props> = ({
   onToggleRouteOnMap,
   onNavigateToMap
 }) => {
-  // Защита от undefined с поддержкой обоих вариантов передачи пропсов
   const activeRoutes: string[] = activeTransitRoutes || activeRoutesOnMap || [];
 
   const [routes, setRoutes] = useState<GtfsRoute[]>([]);
   const [filterType, setFilterType] = useState<string>('all');
+  const [selectedSource, setSelectedSource] = useState<SourceKey>('mirror');
   const [searchQuery, setSearchQuery] = useState<string>(
     () => sessionStorage.getItem('liza_gtfs_search_query') || ''
   );
   const [isLoading, setIsLoading] = useState(false);
-  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [showDownloadPanel, setShowDownloadPanel] = useState<boolean>(false);
+  const [copied, setCopied] = useState<boolean>(false);
+  const [statusMsg, setStatusMsg] = useState<{ type: 'info' | 'success' | 'error'; text: string } | null>(null);
 
   useEffect(() => {
     loadRoutes();
@@ -89,20 +120,86 @@ export const TransportGtfsTab: React.FC<Props> = ({
     }
   };
 
+  // Универсальное открытие системного браузера (Electron / Tauri / Web)
+  const openExternalUrl = (url: string) => {
+    setShowDownloadPanel(true);
+
+    // 1. Electron с preload (contextBridge)
+    if ((window as any).electron?.shell?.openExternal) {
+      (window as any).electron.shell.openExternal(url);
+      return;
+    }
+
+    // 2. Electron с nodeIntegration
+    if ((window as any).require) {
+      try {
+        const electron = (window as any).require('electron');
+        if (electron?.shell?.openExternal) {
+          electron.shell.openExternal(url);
+          return;
+        }
+      } catch (e) {
+        // не в Electron Node
+      }
+    }
+
+    // 3. Tauri
+    if ((window as any).__TAURI__?.shell?.open) {
+      (window as any).__TAURI__.shell.open(url);
+      return;
+    }
+
+    // 4. Стандартный веб-браузер
+    try {
+      const win = window.open(url, '_blank');
+      if (!win) {
+        // Если всплывающее окно заблокировано, переходим напрямую
+        window.location.href = url;
+      }
+    } catch {
+      window.location.href = url;
+    }
+  };
+
+  const copyToClipboard = async (text: string) => {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const input = document.createElement('input');
+        input.value = text;
+        document.body.appendChild(input);
+        input.select();
+        document.execCommand('copy');
+        document.body.removeChild(input);
+      }
+      setCopied(true);
+      setTimeout(() => setCopied(false), 3000);
+    } catch (err) {
+      alert('Не удалось скопировать. Скопируйте ссылку вручную из поля.');
+    }
+  };
+
   const handleZipUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     setIsLoading(true);
-    setStatusMsg('Обработка feed.zip...');
+    setStatusMsg({ type: 'info', text: `Импорт файла "${file.name}"...` });
     try {
       const buf = await file.arrayBuffer();
       const res = await parseAndStoreGtfsZip(buf);
-      setStatusMsg(`Успешно загружено: ${res.routesCount} маршрутов, ${res.stopsCount} остановок.`);
+      setStatusMsg({
+        type: 'success',
+        text: `Успешно загружено в программу: ${res.routesCount} маршрутов, ${res.stopsCount} остановок.`
+      });
+      setShowDownloadPanel(false);
       await loadRoutes();
     } catch (err: any) {
-      alert('Ошибка обработки GTFS архива: ' + (err?.message || err));
-      setStatusMsg(null);
+      setStatusMsg({
+        type: 'error',
+        text: 'Ошибка обработки GTFS архива: ' + (err?.message || String(err))
+      });
     } finally {
       setIsLoading(false);
     }
@@ -171,9 +268,11 @@ ${trkpts}    </trkseg>
     return bActive - aActive;
   });
 
+  const currentUrl = SOURCES[selectedSource].url;
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', padding: 20, gap: 14 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
         <div>
           <h2 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <Bus color="var(--accent-orange)" />
@@ -184,21 +283,169 @@ ${trkpts}    </trkseg>
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          {/* Выбор источника */}
+          <select
+            value={selectedSource}
+            onChange={e => setSelectedSource(e.target.value as SourceKey)}
+            style={{
+              padding: '7px 10px',
+              borderRadius: 4,
+              fontSize: 13,
+              backgroundColor: 'var(--bg-secondary, #2a2a2a)',
+              color: 'var(--text-main, inherit)',
+              border: '1px solid var(--border-color, #444)'
+            }}
+          >
+            <option value="mirror">{SOURCES.mirror.name}</option>
+            <option value="official">{SOURCES.official.name}</option>
+          </select>
+
+          {/* Кнопка запуска скачивания */}
+          <button
+            type="button"
+            onClick={() => openExternalUrl(currentUrl)}
+            style={{
+              cursor: 'pointer',
+              padding: '7px 14px',
+              backgroundColor: 'var(--bg-secondary, #2a2a2a)',
+              border: '1px solid var(--border-color, #444)',
+              color: 'var(--text-main, inherit)',
+              borderRadius: 4,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              fontSize: 13,
+              fontWeight: 500
+            }}
+            title="Открыть ссылку на скачивание архива"
+          >
+            <Download size={15} color="var(--accent-orange)" />
+            1. Скачать feed.zip
+          </button>
+
+          {/* Кнопка загрузки файла в программу */}
           <label style={{
-            cursor: 'pointer', padding: '6px 12px', backgroundColor: 'var(--accent-orange)',
-            color: '#fff', borderRadius: 4, display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13
+            cursor: 'pointer',
+            padding: '7px 14px',
+            backgroundColor: showDownloadPanel ? 'var(--accent-green, #22c55e)' : 'var(--accent-orange)',
+            color: '#fff',
+            borderRadius: 4,
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 6,
+            fontSize: 13,
+            fontWeight: 500,
+            transition: 'background-color 0.2s'
           }}>
             <UploadCloud size={15} />
-            {isLoading ? 'Загрузка...' : 'Загрузить feed.zip'}
+            {isLoading ? 'Обработка...' : '2. Загрузить feed.zip'}
             <input type="file" accept=".zip" style={{ display: 'none' }} onChange={handleZipUpload} disabled={isLoading} />
           </label>
         </div>
       </div>
 
+      {/* Информационная панель с прямой ссылкой и кнопкой копирования */}
+      {showDownloadPanel && (
+        <div style={{
+          padding: '12px 14px',
+          borderRadius: 6,
+          backgroundColor: 'var(--bg-secondary, #222)',
+          border: '1px solid var(--accent-orange)',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 10
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
+            <CheckCircle2 size={16} color="var(--accent-orange)" />
+            <span>
+              Если файл не начал скачиваться автоматически, скопируйте ссылку и вставьте в адресную строку вашего браузера:
+            </span>
+          </div>
+
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <input
+              type="text"
+              readOnly
+              value={currentUrl}
+              style={{
+                flex: 1,
+                padding: '6px 10px',
+                fontSize: 12,
+                backgroundColor: 'var(--bg-tertiary, #181818)',
+                border: '1px solid var(--border-color, #444)',
+                borderRadius: 4,
+                color: 'var(--text-muted, #aaa)',
+                fontFamily: 'monospace'
+              }}
+              onClick={e => (e.target as HTMLInputElement).select()}
+            />
+
+            <button
+              type="button"
+              onClick={() => copyToClipboard(currentUrl)}
+              style={{
+                cursor: 'pointer',
+                padding: '6px 12px',
+                backgroundColor: copied ? 'var(--accent-green, #22c55e)' : 'var(--bg-tertiary, #333)',
+                color: '#fff',
+                border: '1px solid var(--border-color, #555)',
+                borderRadius: 4,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                fontSize: 12,
+                fontWeight: 500
+              }}
+            >
+              {copied ? <Check size={14} /> : <Copy size={14} />}
+              {copied ? 'Скопировано!' : 'Копировать'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => openExternalUrl(currentUrl)}
+              style={{
+                cursor: 'pointer',
+                padding: '6px 12px',
+                backgroundColor: 'transparent',
+                color: 'var(--accent-orange)',
+                border: '1px solid var(--accent-orange)',
+                borderRadius: 4,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                fontSize: 12
+              }}
+            >
+              <ExternalLink size={14} />
+              Открыть
+            </button>
+          </div>
+
+          <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+            После того как архив скачается в «Загрузки», нажмите зелёную кнопку <strong>«2. Загрузить feed.zip»</strong> выше.
+          </div>
+        </div>
+      )}
+
+      {/* Блок статуса обработки */}
       {statusMsg && (
-        <div style={{ padding: '8px 12px', borderRadius: 4, backgroundColor: 'var(--bg-tertiary)', fontSize: 12, color: 'var(--accent-orange)' }}>
-          {statusMsg}
+        <div
+          style={{
+            padding: '10px 14px',
+            borderRadius: 4,
+            backgroundColor: 'var(--bg-tertiary, rgba(255,255,255,0.05))',
+            fontSize: 13,
+            borderLeft: `4px solid ${
+              statusMsg.type === 'error' ? 'var(--accent-red, #ef4444)' :
+              statusMsg.type === 'success' ? 'var(--accent-green, #22c55e)' :
+              'var(--accent-orange, #f97316)'
+            }`,
+            color: 'var(--text-main, inherit)'
+          }}
+        >
+          {statusMsg.text}
         </div>
       )}
 
